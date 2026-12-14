@@ -1,0 +1,1645 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ToneTrace 聲跡 | 華語聲調視覺化與語流變調教練</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#1e1b4b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom subtle animations and scrollbar */
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      70% { transform: scale(1); box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .recording-pulse {
+      animation: pulseRing 1.5s infinite;
+    }
+    .canvas-container {
+      position: relative;
+      width: 100%;
+      height: 300px;
+    }
+    @media (min-width: 768px) {
+      .canvas-container {
+        height: 340px;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-200">
+          <!-- Custom SVG Pitch Wave Icon -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 15c2.5-6 4.5-6 7 0s4.5 6 7 0 3.5-4 4-4" />
+            <circle cx="10" cy="15" r="1.5" fill="currentColor" />
+            <circle cx="17" cy="15" r="1.5" fill="currentColor" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl font-bold tracking-tight text-slate-900">ToneTrace <span class="text-indigo-600">聲跡</span></h1>
+            <span class="hidden sm:inline-block text-xs font-medium px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">CSL 聲學教練</span>
+          </div>
+          <p class="text-xs text-slate-500">See Your Tones. Master the Flow. 看見聲調軌跡，駕馭語流變調</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs & Guide Button -->
+      <div class="flex items-center gap-2">
+        <nav class="bg-slate-100 p-1 rounded-xl flex items-center">
+          <button id="tab-coach" onclick="switchTab('coach')" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-white text-indigo-600 shadow-sm transition">
+            聲調視覺教練
+          </button>
+          <button id="tab-quiz" onclick="switchTab('quiz')" class="px-3 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition">
+            易混淆聽辨挑戰
+          </button>
+        </nav>
+        <button onclick="toggleGuideModal(true)" class="p-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-indigo-600 transition" title="使用說明與五度標記法教學">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- Notification Banner (Replaces alert) -->
+    <div id="toast-banner" class="hidden mb-4 p-3.5 rounded-xl border text-sm flex items-center justify-between transition-all">
+      <div class="flex items-center gap-2.5">
+        <span id="toast-icon">ℹ️</span>
+        <span id="toast-message" class="font-medium"></span>
+      </div>
+      <button onclick="hideToast()" class="text-xs opacity-70 hover:opacity-100 px-2 py-1">關閉</button>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- VIEW 1: PITCH VISUALIZATION & SANDHI COACH -->
+    <!-- ========================================== -->
+    <div id="view-coach" class="space-y-6">
+
+      <!-- Top Control Bar: Category & Phrase Selector + Custom Input -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+          <div>
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400">1. 選擇語料或自訂練習句子</h2>
+            <p class="text-xs text-slate-500 mt-0.5">點擊下方預設語料體驗典型變調規則，或自行輸入華語短句</p>
+          </div>
+
+          <!-- Category Filter Pills -->
+          <div id="category-pills" class="flex flex-wrap gap-1.5">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <!-- Preset Phrases Grid -->
+        <div id="phrase-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 mt-4">
+          <!-- Dynamically populated -->
+        </div>
+
+        <!-- Custom Phrase Input Bar -->
+        <div class="mt-4 pt-4 border-t border-slate-100">
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <div class="flex-1">
+              <label for="custom-text" class="sr-only">自訂練習句子</label>
+              <input id="custom-text" type="text" maxlength="10" placeholder="輸入自訂短句（例如：我想買蘋果、不一定）"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent" />
+            </div>
+            <div class="flex-1">
+              <label for="custom-pinyin" class="sr-only">拼音與數字聲調</label>
+              <input id="custom-pinyin" type="text" placeholder="輸入帶數字聲調拼音（例如：wo3 xiang3 mai3 ping2 guo3）"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent" />
+            </div>
+            <button onclick="applyCustomPhrase()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium transition whitespace-nowrap">
+              載入並分析變調
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1.5">
+            提示：輸入數字聲調（1=陰平, 2=陽平, 3=上聲, 4=去聲, 5=輕聲），系統將自動偵測「三聲連讀」與「一／不」變調規則。
+          </p>
+        </div>
+      </section>
+
+      <!-- Middle Section: Sandhi Breakdown Cards & Audio Controls -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400">2. 語流變調拆解 (Tone Sandhi Breakdown)</h2>
+              <span id="sandhi-rule-badge" class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                三聲變調
+              </span>
+            </div>
+            <p id="phrase-explanation" class="text-sm text-slate-600 mt-1">
+              兩個三聲相連時，前一個三聲（214）在實際語流中會變讀為近似二聲的上升調（35）。
+            </p>
+          </div>
+
+          <!-- Reference Audio & Speed Controls -->
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Playback Speed -->
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-medium">
+              <button onclick="setPlaybackRate(1.0)" id="speed-1.0" class="speed-btn px-2.5 py-1.5 rounded-lg bg-white text-indigo-600 shadow-sm">1.0x 正常</button>
+              <button onclick="setPlaybackRate(0.75)" id="speed-0.75" class="speed-btn px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900">0.75x 慢速</button>
+              <button onclick="setPlaybackRate(0.5)" id="speed-0.5" class="speed-btn px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900">0.5x 拆解</button>
+            </div>
+
+            <!-- Play TTS Button -->
+            <button onclick="playReferenceTTS()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-sm font-medium transition">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                <path d="M9.383 3.076A1 1 0 0110 4v12a1 1 0 01-1.707.707L4.586 13H2a1 1 0 01-1-1V8a1 1 0 011-1h2.586l3.707-3.707a1 1 0 011.09-.217zM14.657 2.929a1 1 0 011.414 0A9.972 9.972 0 0119 10a9.972 9.972 0 01-2.929 7.071 1 1 0 01-1.414-1.414A7.971 7.971 0 0017 10c0-2.21-.894-4.208-2.343-5.657a1 1 0 010-1.414zm-2.829 2.828a1 1 0 011.415 0A5.983 5.983 0 0115 10a5.984 5.984 0 01-1.757 4.243 1 1 0 01-1.415-1.415A3.984 3.984 0 0013 10a3.983 3.983 0 00-1.172-2.828 1 1 0 010-1.415z" />
+              </svg>
+              聆聽示範音
+            </button>
+
+            <!-- Play Pure Tone Contour Synth Button -->
+            <button onclick="playSynthToneContour()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-sm font-medium transition" title="用純音高旋律聽出五度聲調走向">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+              </svg>
+              聲調旋律引導
+            </button>
+          </div>
+        </div>
+
+        <!-- Character Cards Row -->
+        <div id="character-cards" class="grid grid-cols-2 sm:flex sm:flex-wrap justify-center gap-3 sm:gap-5 py-2">
+          <!-- Dynamically populated character cards -->
+        </div>
+      </section>
+
+      <!-- Bottom Section: Real-Time Pitch Canvas & Diagnostic Panel -->
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Left/Main 2 Columns: Pitch Contour Visualizer -->
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400">3. 五度標記法即時音高軌跡 (Chao 5-Level Pitch Canvas)</h2>
+                <div class="flex items-center gap-4 mt-1 text-xs text-slate-500">
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-4 h-0.5 border-t-2 border-dashed border-indigo-500 inline-block"></span>
+                    目標變調軌跡
+                  </span>
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>
+                    音準吻合
+                  </span>
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span>
+                    聲調偏誤
+                  </span>
+                </div>
+              </div>
+
+              <!-- Vocal Range Calibration Selector -->
+              <div class="flex items-center gap-2">
+                <label for="vocal-range" class="text-xs font-medium text-slate-500">音域基準：</label>
+                <select id="vocal-range" onchange="updateVocalRange()" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="auto">自動適應 (Auto)</option>
+                  <option value="high">高音域 / 女聲 (165–330 Hz)</option>
+                  <option value="mid" selected>中音域 / 通用 (130–260 Hz)</option>
+                  <option value="low">低音域 / 男聲 (90–190 Hz)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Interactive Pitch Canvas -->
+            <div class="canvas-container bg-slate-900 rounded-2xl overflow-hidden border border-slate-800 shadow-inner">
+              <canvas id="pitch-canvas"></canvas>
+              <!-- Live Pitch Readout Badge inside Canvas -->
+              <div class="absolute top-3 right-3 bg-slate-800/80 backdrop-blur-sm border border-slate-700 px-3 py-1.5 rounded-xl text-xs text-slate-200 flex items-center gap-2">
+                <span id="mic-status-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                <span id="live-hz-display">待機中 · -- Hz</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Controls Below Canvas -->
+          <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button id="btn-record" onclick="toggleMicrophoneRecording()" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md shadow-indigo-200 transition">
+                <span id="record-icon" class="w-3 h-3 rounded-full bg-white"></span>
+                <span id="record-btn-text">開始麥克風跟讀</span>
+              </button>
+
+              <button id="btn-simulate" onclick="runSimulatedPractice()" class="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-sm transition" title="無麥克風環境可點擊此按鈕模擬聲調曲線比對">
+                <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                模擬練習演示
+              </button>
+            </div>
+
+            <button onclick="clearCanvasTrace()" class="px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition">
+              清除軌跡
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Column: Instant Acoustic Diagnostic Feedback -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm flex flex-col justify-between">
+          <div>
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400">4. 即時聲學診斷報告</h2>
+
+            <!-- Score Display -->
+            <div class="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+              <div>
+                <p class="text-xs text-slate-500 font-medium">聲調軌跡吻合度</p>
+                <p id="score-grade-label" class="text-sm font-semibold text-slate-700 mt-0.5">等待錄音分析...</p>
+              </div>
+              <div class="text-right">
+                <span id="overall-score" class="text-3xl font-bold text-indigo-600">--</span>
+                <span class="text-sm font-medium text-slate-400">%</span>
+              </div>
+            </div>
+
+            <!-- Syllable-by-syllable Feedback List -->
+            <div id="diagnostic-list" class="mt-4 space-y-2.5">
+              <div class="p-3.5 rounded-xl border border-dashed border-slate-200 text-xs text-slate-500 leading-relaxed">
+                按下「開始麥克風跟讀」並照著上方語料朗讀，系統會逐字比對您的基頻（F0）曲線與標準變調軌跡，抓出「三聲降不夠低」或「二三聲混淆」等問題。
+              </div>
+            </div>
+          </div>
+
+          <!-- Pronunciation Tip Box -->
+          <div class="mt-5 pt-4 border-t border-slate-100">
+            <div class="flex items-start gap-2.5 text-xs text-slate-500">
+              <span class="text-amber-500 text-base leading-none">💡</span>
+              <p id="dynamic-coach-tip">
+                小訣竅：華語三聲在語流中極少完整唸出「降再升（214）」，多數時候只需壓低聲帶（21）或變為二聲（35）即可聽起來非常道地！
+              </p>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- VIEW 2: MINIMAL PAIRS LISTENING CHALLENGE  -->
+    <!-- ========================================== -->
+    <div id="view-quiz" class="hidden max-w-3xl mx-auto space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600">Minimal Pairs Ear Training</span>
+            <h2 class="text-xl font-bold text-slate-900 mt-0.5">易混淆聲調聽辨挑戰</h2>
+          </div>
+          <div class="text-right">
+            <span class="text-xs text-slate-400 block">目前得分</span>
+            <span id="quiz-score" class="text-xl font-bold text-emerald-600">0 / 0</span>
+          </div>
+        </div>
+
+        <p class="text-sm text-slate-600 mt-4">
+          漢語同音與近音詞極多（如「練習」與「聯繫」、「水餃」與「睡覺」）。請點擊播放按鈕仔細聆聽聲調起伏，選出正確的詞彙！
+        </p>
+
+        <!-- Audio Play Box -->
+        <div class="my-6 p-6 rounded-2xl bg-indigo-50/70 border border-indigo-100 flex flex-col items-center justify-center text-center">
+          <button onclick="playQuizAudio()" class="w-16 h-16 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center shadow-lg shadow-indigo-200 transition transform hover:scale-105">
+            <svg class="w-8 h-8 ml-0.5" fill="currentColor" viewBox="0 0 20 20">
+              <path d="M9.383 3.076A1 1 0 0110 4v12a1 1 0 01-1.707.707L4.586 13H2a1 1 0 01-1-1V8a1 1 0 011-1h2.586l3.707-3.707a1 1 0 011.09-.217zM14.657 2.929a1 1 0 011.414 0A9.972 9.972 0 0119 10a9.972 9.972 0 01-2.929 7.071 1 1 0 01-1.414-1.414A7.971 7.971 0 0017 10c0-2.21-.894-4.208-2.343-5.657a1 1 0 010-1.414z" />
+            </svg>
+          </button>
+          <span class="text-xs font-medium text-indigo-700 mt-3">點擊播放題目發音（可重複聆聽）</span>
+          <button onclick="playQuizPitchHint()" class="mt-2 text-xs text-slate-500 hover:text-indigo-600 underline">
+            需要提示？聽純聲調音高輪廓
+          </button>
+        </div>
+
+        <!-- Quiz Options -->
+        <div id="quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- Dynamically populated -->
+        </div>
+
+        <!-- Quiz Feedback & Next Button -->
+        <div id="quiz-feedback" class="hidden mt-6 p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p id="quiz-feedback-title" class="font-bold text-sm"></p>
+            <p id="quiz-feedback-desc" class="text-xs mt-0.5"></p>
+          </div>
+          <button onclick="nextQuizQuestion()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 transition whitespace-nowrap">
+            下一題 ➔
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- How-To-Use & 5-Level Tone Guide Modal -->
+  <div id="guide-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-lg font-bold text-slate-900">如何使用 ToneTrace 聲跡？</h3>
+        <button onclick="toggleGuideModal(false)" class="text-slate-400 hover:text-slate-700 p-1">✕</button>
+      </div>
+      <div class="space-y-3 text-sm text-slate-600 leading-relaxed">
+        <p><strong class="text-slate-900">1. 五度標記法（5-Level Chao Scale）：</strong>畫布縱軸將人的相對音高分為 1（最低）到 5（最高）五個刻度。不同性別音高不同，系統會自動將您的基頻（Hz）對應到 1–5 度。</p>
+        <ul class="list-disc pl-5 space-y-1 text-xs bg-slate-50 p-3 rounded-xl border border-slate-100">
+          <li><strong>第一聲（陰平 55）：</strong>高而平，維持在 5 度線。</li>
+          <li><strong>第二聲（陽平 35）：</strong>由中音 3 度快速上揚至 5 度。</li>
+          <li><strong>第三聲（上聲 214 / 21）：</strong>先降到最低 1 度；若後面還有字，通常只唸前半段低降調（21），或變為二聲（35）。</li>
+          <li><strong>第四聲（去聲 51）：</strong>由最高 5 度乾脆俐落地全降到 1 度。</li>
+        </ul>
+        <p><strong class="text-slate-900">2. 語流變調自動標註：</strong>卡片上方顯示字典裡的「本調」，下方綠色/琥珀色徽章顯示母語者實際說話時的「變調」。畫布上的虛線一律以<strong>實際變調</strong>為標準！</p>
+      </div>
+      <div class="pt-2 flex justify-end">
+        <button onclick="toggleGuideModal(false)" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700">
+          我瞭解了，開始練習
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 bg-white py-4 mt-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-2">
+      <span>ToneTrace 聲跡 · 華語二語聲學視覺化輔助工具</span>
+      <span>採用 Web Audio API 即時基頻（F0）自相關演算法 · 純前端運算保障隱私</span>
+    </div>
+  </footer>
+
+  <!-- ========================================================= -->
+  <!-- JAVASCRIPT APPLICATION LOGIC                              -->
+  <!-- ========================================================= -->
+  <script>
+    /**
+     * 1. CURATED MANDARIN PHRASES DATABASE
+     * Each character has: char, pinyin, baseTone (1-5), actualTone (1-5), sandhiNote
+     */
+    const PHRASE_DATA = [
+      {
+        id: 'nihao',
+        category: '三聲變調',
+        title: '你好',
+        pinyinFull: 'nǐ hǎo',
+        ruleBadge: '雙三聲變調 (3+3 → 2+3)',
+        explanation: '「你(3)」與「好(3)」兩個三聲相連時，前字「你」必須變讀為二聲（35），後字「好」保持低降或完整三聲。',
+        chars: [
+          { char: '你', pinyin: 'nǐ', baseTone: 3, actualTone: 2, note: '3聲 ➔ 2聲' },
+          { char: '好', pinyin: 'hǎo', baseTone: 3, actualTone: 3, note: '維持 3聲' }
+        ]
+      },
+      {
+        id: 'maishuiguo',
+        category: '三聲變調',
+        title: '買水果',
+        pinyinFull: 'mǎi shuǐguǒ',
+        ruleBadge: '連續三聲變調 (3+3+3 → 2+2+3)',
+        explanation: '「買(3)＋水果(3+3)」為單雙格結構，前兩個三聲連續變讀為二聲（35），只有最後的「果」保留三聲。',
+        chars: [
+          { char: '買', pinyin: 'mǎi', baseTone: 3, actualTone: 2, note: '3聲 ➔ 2聲' },
+          { char: '水', pinyin: 'shuǐ', baseTone: 3, actualTone: 2, note: '3聲 ➔ 2聲' },
+          { char: '果', pinyin: 'guǒ', baseTone: 3, actualTone: 3, note: '維持 3聲' }
+        ]
+      },
+      {
+        id: 'bushi',
+        category: '「一、不」變調',
+        title: '不是',
+        pinyinFull: 'bù shì',
+        ruleBadge: '「不」在四聲前變二聲',
+        explanation: '「不」本調為四聲，但後面緊接四聲字（如「是 shì」）時，變讀為二聲「bú shì」。',
+        chars: [
+          { char: '不', pinyin: 'bù', baseTone: 4, actualTone: 2, note: '4聲 ➔ 2聲' },
+          { char: '是', pinyin: 'shì', baseTone: 4, actualTone: 4, note: '維持 4聲' }
+        ]
+      },
+      {
+        id: 'yige',
+        category: '「一、不」變調',
+        title: '一個',
+        pinyinFull: 'yī gè',
+        ruleBadge: '「一」在四聲前變二聲',
+        explanation: '「一」單唸或序數時讀一聲，在四聲字（「個 gè」）前面變讀為二聲「yí gè」。',
+        chars: [
+          { char: '一', pinyin: 'yī', baseTone: 1, actualTone: 2, note: '1聲 ➔ 2聲' },
+          { char: '個', pinyin: 'gè', baseTone: 4, actualTone: 4, note: '維持 4聲' }
+        ]
+      },
+      {
+        id: 'yitian',
+        category: '「一、不」變調',
+        title: '一天',
+        pinyinFull: 'yī tiān',
+        ruleBadge: '「一」在一二三聲前變四聲',
+        explanation: '「一」在第一、二、三聲字前面時，統一變讀為第四聲（51），如「一天 yì tiān」。',
+        chars: [
+          { char: '一', pinyin: 'yī', baseTone: 1, actualTone: 4, note: '1聲 ➔ 4聲' },
+          { char: '天', pinyin: 'tiān', baseTone: 1, actualTone: 1, note: '維持 1聲' }
+        ]
+      },
+      {
+        id: 'lianxi1',
+        category: '易混淆二三聲',
+        title: '練習',
+        pinyinFull: 'liànxí',
+        ruleBadge: '去聲＋陽平 (4+2)',
+        explanation: '注意「練習」是先降後升（4+2），與「聯繫（2+4）」聲調完全相反，二語學習者極易混淆。',
+        chars: [
+          { char: '練', pinyin: 'liàn', baseTone: 4, actualTone: 4, note: '高降 4聲' },
+          { char: '習', pinyin: 'xí', baseTone: 2, actualTone: 2, note: '上揚 2聲' }
+        ]
+      },
+      {
+        id: 'lianxi2',
+        category: '易混淆二三聲',
+        title: '聯繫',
+        pinyinFull: 'liánxì',
+        ruleBadge: '陽平＋去聲 (2+4)',
+        explanation: '「聯繫」是先升後降（2+4），起音從中音 3 度上揚，再由高音 5 度乾脆降下。',
+        chars: [
+          { char: '聯', pinyin: 'lián', baseTone: 2, actualTone: 2, note: '上揚 2聲' },
+          { char: '繫', pinyin: 'xì', baseTone: 4, actualTone: 4, note: '高降 4聲' }
+        ]
+      },
+      {
+        id: 'mama',
+        category: '輕聲與語流',
+        title: '媽媽',
+        pinyinFull: 'māma',
+        ruleBadge: '疊字親屬稱謂輕聲 (1+5)',
+        explanation: '親屬稱謂重疊時，第二個音節讀輕聲，音長變短、音高自然滑落至中低音域（約 2 度）。',
+        chars: [
+          { char: '媽', pinyin: 'mā', baseTone: 1, actualTone: 1, note: '高平 1聲' },
+          { char: '媽', pinyin: 'ma', baseTone: 1, actualTone: 5, note: '1聲 ➔ 輕聲' }
+        ]
+      }
+    ];
+
+    /**
+     * Minimal Pairs Quiz Data
+     */
+    const QUIZ_DATA = [
+      {
+        targetText: '買',
+        targetPinyin: 'mǎi (第3聲 · 低降調)',
+        targetTones: [3],
+        options: [
+          { text: '買', pinyin: 'mǎi (3聲)', meaning: '購買 (to buy)' },
+          { text: '賣', pinyin: 'mài (4聲)', meaning: '販賣 (to sell)' }
+        ],
+        tip: '「買」是三聲，音高壓在低音區；「賣」是四聲，從最高音急促降下。'
+      },
+      {
+        targetText: '練習',
+        targetPinyin: 'liànxí (4聲 + 2聲)',
+        targetTones: [4, 2],
+        options: [
+          { text: '練習', pinyin: 'liànxí (4+2)', meaning: '反覆學習訓練 (practice)' },
+          { text: '聯繫', pinyin: 'liánxì (2+4)', meaning: '彼此聯絡接洽 (contact)' }
+        ],
+        tip: '「練習」是先降後升（V型）；「聯繫」是先升後降（倒V型）。'
+      },
+      {
+        targetText: '水餃',
+        targetPinyin: 'shuǐjiǎo (變調 2+3)',
+        targetTones: [2, 3],
+        options: [
+          { text: '水餃', pinyin: 'shuǐjiǎo (2+3)', meaning: '中式麵食 (dumplings)' },
+          { text: '睡覺', pinyin: 'shuìjiào (4+4)', meaning: '就寢休息 (sleep)' }
+        ],
+        tip: '「水餃」因三聲變調聽起來像 2+3（先升後低）；「睡覺」則是兩個連續重降的 4+4。'
+      },
+      {
+        targetText: '東西',
+        targetPinyin: 'dōngxi (1聲 + 輕聲)',
+        targetTones: [1, 5],
+        options: [
+          { text: '東西 (物品)', pinyin: 'dōngxi (1+輕聲)', meaning: '物件、事物 (thing/stuff)' },
+          { text: '東西 (方向)', pinyin: 'dōngxī (1+1)', meaning: '東方與西方 (east & west)' }
+        ],
+        tip: '指「物品」時，「西」讀輕聲且短促；指「方向」時，「西」保持高平一聲。'
+      }
+    ];
+
+    /**
+     * Application State
+     */
+    let state = {
+      selectedCategory: '全部',
+      currentPhrase: PHRASE_DATA[0],
+      playbackRate: 1.0,
+      vocalRange: 'mid', // 'auto', 'high', 'mid', 'low'
+      minHz: 130,
+      maxHz: 260,
+      isRecording: false,
+      isSimulating: false,
+      recordedPoints: [], // Array of { progress: 0..1, level: 1..5, hz: number, error: number }
+      recordingStartTime: 0,
+      expectedDurationMs: 1600,
+      audioContext: null,
+      analyser: null,
+      micStream: null,
+      rafId: null,
+      quizIndex: 0,
+      quizScore: 0,
+      quizTotal: 0,
+      quizAnswered: false
+    };
+
+    const TONE_NAMES = {
+      1: '1聲 (陰平)',
+      2: '2聲 (陽平)',
+      3: '3聲 (上聲)',
+      4: '4聲 (去聲)',
+      5: '輕聲'
+    };
+
+    /**
+     * Initialization on Window Load
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      renderCategories();
+      renderPhraseList();
+      selectPhrase(PHRASE_DATA[0]);
+      initCanvas();
+      renderQuizQuestion();
+
+      window.addEventListener('resize', () => {
+        resizeCanvas();
+        drawPitchCanvas();
+      });
+    });
+
+    /**
+     * Tab Switching
+     */
+    function switchTab(tab) {
+      const coachView = document.getElementById('view-coach');
+      const quizView = document.getElementById('view-quiz');
+      const tabCoach = document.getElementById('tab-coach');
+      const tabQuiz = document.getElementById('tab-quiz');
+
+      if (tab === 'coach') {
+        coachView.classList.remove('hidden');
+        quizView.classList.add('hidden');
+        tabCoach.className = 'px-3 py-1.5 rounded-lg text-sm font-medium bg-white text-indigo-600 shadow-sm transition';
+        tabQuiz.className = 'px-3 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition';
+        resizeCanvas();
+        drawPitchCanvas();
+      } else {
+        if (state.isRecording) stopMicrophoneRecording();
+        coachView.classList.add('hidden');
+        quizView.classList.remove('hidden');
+        tabQuiz.className = 'px-3 py-1.5 rounded-lg text-sm font-medium bg-white text-indigo-600 shadow-sm transition';
+        tabCoach.className = 'px-3 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition';
+      }
+    }
+
+    /**
+     * Toast Banner Helper (No alert())
+     */
+    function showToast(message, type = 'info') {
+      const banner = document.getElementById('toast-banner');
+      const msgEl = document.getElementById('toast-message');
+      const iconEl = document.getElementById('toast-icon');
+
+      banner.classList.remove('hidden', 'bg-indigo-50', 'border-indigo-200', 'text-indigo-800', 'bg-amber-50', 'border-amber-200', 'text-amber-800', 'bg-rose-50', 'border-rose-200', 'text-rose-800');
+
+      if (type === 'error') {
+        banner.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-800');
+        iconEl.textContent = '⚠️';
+      } else if (type === 'warning') {
+        banner.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-800');
+        iconEl.textContent = '💡';
+      } else {
+        banner.classList.add('bg-indigo-50', 'border-indigo-200', 'text-indigo-800');
+        iconEl.textContent = 'ℹ️';
+      }
+
+      msgEl.textContent = message;
+    }
+
+    function hideToast() {
+      document.getElementById('toast-banner').classList.add('hidden');
+    }
+
+    function toggleGuideModal(show) {
+      const modal = document.getElementById('guide-modal');
+      if (show) modal.classList.remove('hidden');
+      else modal.classList.add('hidden');
+    }
+
+    /**
+     * Category & Phrase List Rendering
+     */
+    function renderCategories() {
+      const categories = ['全部', ...new Set(PHRASE_DATA.map(p => p.category))];
+      const container = document.getElementById('category-pills');
+      container.innerHTML = categories.map(cat => {
+        const active = state.selectedCategory === cat;
+        return `
+          <button onclick="filterCategory('${cat}')"
+            class="px-3 py-1.5 rounded-xl text-xs font-medium transition ${
+              active
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }">
+            ${cat}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function filterCategory(cat) {
+      state.selectedCategory = cat;
+      renderCategories();
+      renderPhraseList();
+    }
+
+    function renderPhraseList() {
+      const container = document.getElementById('phrase-list');
+      const filtered = state.selectedCategory === '全部'
+        ? PHRASE_DATA
+        : PHRASE_DATA.filter(p => p.category === state.selectedCategory);
+
+      container.innerHTML = filtered.map(phrase => {
+        const isSelected = state.currentPhrase.id === phrase.id;
+        return `
+          <button onclick="selectPhraseById('${phrase.id}')"
+            class="text-left p-3 rounded-xl border transition flex items-center justify-between ${
+              isSelected
+                ? 'border-indigo-500 bg-indigo-50/60 ring-2 ring-indigo-500/20'
+                : 'border-slate-200 hover:border-indigo-300 hover:bg-slate-50'
+            }">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-base text-slate-900">${phrase.title}</span>
+                <span class="text-xs font-medium text-indigo-600">${phrase.pinyinFull}</span>
+              </div>
+              <span class="text-[11px] text-slate-500 mt-0.5 block">${phrase.category}</span>
+            </div>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-md ${
+              isSelected ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
+            }">
+              ${phrase.chars.map(c => c.actualTone).join('+')}
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectPhraseById(id) {
+      const found = PHRASE_DATA.find(p => p.id === id);
+      if (found) selectPhrase(found);
+    }
+
+    function selectPhrase(phrase) {
+      state.currentPhrase = phrase;
+      state.expectedDurationMs = Math.max(1200, phrase.chars.length * 650);
+      state.recordedPoints = [];
+
+      renderPhraseList();
+      renderCharacterCards();
+      resetDiagnosticPanel();
+      drawPitchCanvas();
+    }
+
+    /**
+     * Custom Phrase Parser with Automatic Sandhi Rule Engine
+     */
+    function applyCustomPhrase() {
+      const rawText = document.getElementById('custom-text').value.trim();
+      const rawPinyin = document.getElementById('custom-pinyin').value.trim();
+
+      if (!rawText || !rawPinyin) {
+        showToast('請同時輸入中文字與帶數字聲調的拼音（例如：我想買 / wo3 xiang3 mai3）。', 'warning');
+        return;
+      }
+
+      const chars = Array.from(rawText).filter(ch => !/\s/.test(ch));
+      const syllables = rawPinyin.split(/\s+/);
+
+      if (chars.length !== syllables.length) {
+        showToast(`中文字數（${chars.length}字）與拼音音節數（${syllables.length}個）不一致，請用空格分隔拼音。`, 'warning');
+        return;
+      }
+
+      // Extract base tones
+      const parsedChars = chars.map((ch, idx) => {
+        const syl = syllables[idx];
+        const match = syl.match(/([a-zA-ZüÜvV]+)([1-5])?/);
+        const baseTone = match && match[2] ? parseInt(match[2], 10) : 5;
+        const displayPinyin = convertNumberPinyinToToneMark(syl);
+        return {
+          char: ch,
+          pinyin: displayPinyin,
+          baseTone: baseTone,
+          actualTone: baseTone,
+          note: `維持 ${TONE_NAMES[baseTone]}`
+        };
+      });
+
+      // Apply Sandhi Rules:
+      // 1. "一" (yī) & "不" (bù) Sandhi
+      let hasSandhi = false;
+      for (let i = 0; i < parsedChars.length - 1; i++) {
+        const curr = parsedChars[i];
+        const next = parsedChars[i + 1];
+
+        if (curr.char === '不' && curr.baseTone === 4 && next.baseTone === 4) {
+          curr.actualTone = 2;
+          curr.note = '4聲 ➔ 2聲 (「不」變調)';
+          hasSandhi = true;
+        }
+        if (curr.char === '一' && curr.baseTone === 1) {
+          if (next.baseTone === 4) {
+            curr.actualTone = 2;
+            curr.note = '1聲 ➔ 2聲 (「一」變調)';
+            hasSandhi = true;
+          } else if ([1, 2, 3].includes(next.baseTone)) {
+            curr.actualTone = 4;
+            curr.note = '1聲 ➔ 4聲 (「一」變調)';
+            hasSandhi = true;
+          }
+        }
+      }
+
+      // 2. Consecutive 3rd Tone Sandhi (Right-to-left / pair scan)
+      for (let i = 0; i < parsedChars.length - 1; i++) {
+        if (parsedChars[i].actualTone === 3 && parsedChars[i + 1].actualTone === 3) {
+          parsedChars[i].actualTone = 2;
+          parsedChars[i].note = '3聲 ➔ 2聲 (連讀變調)';
+          hasSandhi = true;
+        }
+      }
+
+      const customPhrase = {
+        id: 'custom-' + Date.now(),
+        category: '自訂語料',
+        title: rawText,
+        pinyinFull: parsedChars.map(c => c.pinyin).join(' '),
+        ruleBadge: hasSandhi ? '已自動偵測語流變調' : '無須變調 (依本調發音)',
+        explanation: hasSandhi
+          ? '系統已根據漢語語流規則，自動將連續三聲或「一／不」轉換為實際發音調值。'
+          : '此句各音節未觸發強制變調規則，請依循各字本調曲線練習。',
+        chars: parsedChars
+      };
+
+      selectPhrase(customPhrase);
+      showToast('已載入自訂句子並完成變調分析！', 'info');
+    }
+
+    /**
+     * Helper: Convert numbered pinyin (e.g. ni3) to tone mark pinyin (nǐ)
+     */
+    function convertNumberPinyinToToneMark(syl) {
+      const toneMap = {
+        a: ['ā', 'á', 'ǎ', 'à', 'a'],
+        e: ['ē', 'é', 'ě', 'è', 'e'],
+        i: ['ī', 'í', 'ǐ', 'ì', 'i'],
+        o: ['ō', 'ó', 'ǒ', 'ò', 'o'],
+        u: ['ū', 'ú', 'ǔ', 'ù', 'u'],
+        ü: ['ǖ', 'ǘ', 'ǚ', 'ǜ', 'ü'],
+        v: ['ǖ', 'ǘ', 'ǚ', 'ǜ', 'ü']
+      };
+      const match = syl.match(/^([a-zA-ZüÜvV]+)([1-5])$/);
+      if (!match) return syl;
+      let base = match[1].replace(/v/g, 'ü').replace(/V/g, 'Ü');
+      const tone = parseInt(match[2], 10) - 1;
+
+      // Standard pinyin tone placement rule: a/e takes priority, then ou -> o, else last vowel
+      const lower = base.toLowerCase();
+      let targetVowel = '';
+      if (lower.includes('a')) targetVowel = 'a';
+      else if (lower.includes('e')) targetVowel = 'e';
+      else if (lower.includes('ou')) targetVowel = 'o';
+      else {
+        const vowels = lower.match(/[iouü]/g);
+        if (vowels) targetVowel = vowels[vowels.length - 1];
+      }
+
+      if (!targetVowel || !toneMap[targetVowel]) return base;
+      const replacement = toneMap[targetVowel][tone];
+      return base.replace(new RegExp(targetVowel, 'i'), replacement);
+    }
+
+    /**
+     * Render Character Sandhi Cards
+     */
+    function renderCharacterCards() {
+      const phrase = state.currentPhrase;
+      document.getElementById('sandhi-rule-badge').textContent = phrase.ruleBadge;
+      document.getElementById('phrase-explanation').textContent = phrase.explanation;
+
+      const container = document.getElementById('character-cards');
+      container.innerHTML = phrase.chars.map((item, idx) => {
+        const isChanged = item.baseTone !== item.actualTone;
+        return `
+          <div class="relative flex flex-col items-center p-4 rounded-2xl border ${
+            isChanged
+              ? 'bg-amber-50/50 border-amber-200 shadow-sm'
+              : 'bg-slate-50/70 border-slate-200'
+          } min-w-[125px] transition">
+            <!-- Top Pinyin -->
+            <span class="text-sm font-semibold text-indigo-600 tracking-wide">${item.pinyin}</span>
+            <!-- Big Chinese Character -->
+            <span class="text-4xl font-bold text-slate-900 my-1.5">${item.char}</span>
+
+            <!-- Base Tone -> Actual Tone Badge -->
+            <div class="mt-1 flex items-center gap-1 text-xs">
+              <span class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-500">
+                本調 ${item.baseTone}
+              </span>
+              ${isChanged ? `
+                <span class="text-amber-600 font-bold">➔</span>
+                <span class="px-2 py-0.5 rounded-md bg-amber-500 text-white font-bold shadow-xs">
+                  實讀 ${item.actualTone}
+                </span>
+              ` : `
+                <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 font-medium">
+                  實讀 ${item.actualTone}
+                </span>
+              `}
+            </div>
+
+            <!-- Mini SVG Tone Contour Preview -->
+            <div class="mt-2.5 w-16 h-7 bg-white rounded-lg border border-slate-100 flex items-center justify-center">
+              ${getMiniToneSvg(item.actualTone, idx === phrase.chars.length - 1)}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getMiniToneSvg(tone, isFinalSyllable) {
+      // Chao scale mapped to SVG y (top=4, bottom=24)
+      const paths = {
+        1: 'M 8 6 L 56 6',                     // 5-5 High flat
+        2: 'M 8 15 Q 32 13 56 6',              // 3-5 Rising
+        3: isFinalSyllable
+            ? 'M 8 19 Q 28 25 56 12'           // 2-1-4 Full dipping
+            : 'M 8 19 Q 32 24 56 23',          // 2-1 Half-third
+        4: 'M 8 6 Q 32 14 56 24',              // 5-1 Falling
+        5: 'M 24 18 L 40 19'                   // Neutral short dot
+      };
+      const strokeColor = tone === 2 ? '#10b981' : tone === 4 ? '#f43f5e' : '#6366f1';
+      return `
+        <svg class="w-full h-full" viewBox="0 0 64 28">
+          <line x1="4" y1="6" x2="60" y2="6" stroke="#f1f5f9" stroke-width="1"/>
+          <line x1="4" y1="15" x2="60" y2="15" stroke="#f1f5f9" stroke-width="1"/>
+          <line x1="4" y1="24" x2="60" y2="24" stroke="#f1f5f9" stroke-width="1"/>
+          <path d="${paths[tone] || paths[1]}" fill="none" stroke="${strokeColor}" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+      `;
+    }
+
+    /**
+     * 2. REFERENCE AUDIO & PURE TONE CONTOUR SYNTHESIZER
+     */
+    function setPlaybackRate(rate) {
+      state.playbackRate = rate;
+      document.querySelectorAll('.speed-btn').forEach(btn => {
+        btn.className = 'speed-btn px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900';
+      });
+      const activeBtn = document.getElementById(`speed-${rate.toFixed(1)}`) || document.getElementById(`speed-${rate}`);
+      if (activeBtn) {
+        activeBtn.className = 'speed-btn px-2.5 py-1.5 rounded-lg bg-white text-indigo-600 shadow-sm';
+      }
+    }
+
+    function playReferenceTTS() {
+      if (!('speechSynthesis' in window)) {
+        showToast('您的瀏覽器不支援語音合成（TTS），請使用右側「聲調旋律引導」聆聽音高。', 'warning');
+        return;
+      }
+
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(state.currentPhrase.title);
+      utterance.lang = 'zh-TW';
+      utterance.rate = state.playbackRate;
+
+      // Prefer Taiwanese or Mandarin Chinese voice if available
+      const voices = window.speechSynthesis.getVoices();
+      const zhVoice = voices.find(v => v.lang.includes('zh-TW')) || voices.find(v => v.lang.includes('zh'));
+      if (zhVoice) utterance.voice = zhVoice;
+
+      window.speechSynthesis.speak(utterance);
+    }
+
+    /**
+     * Web Audio API Musical Pitch Contour Synthesizer
+     * Plays exact 5-level Chao tone frequency glides so learners hear pure pitch without consonant distraction
+     */
+    function playSynthToneContour() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!state.audioContext) state.audioContext = new AudioCtx();
+      if (state.audioContext.state === 'suspended') state.audioContext.resume();
+
+      const ctx = state.audioContext;
+      const chars = state.currentPhrase.chars;
+      const syllableDuration = 0.48 / state.playbackRate;
+      const gap = 0.08 / state.playbackRate;
+      let startTime = ctx.currentTime + 0.05;
+
+      // Map Chao 1..5 to pleasant musical frequencies (around C4 - G4)
+      const levelToFreq = (lvl) => 220 * Math.pow(2, (lvl - 1) * 0.22);
+
+      chars.forEach((item, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+
+        const isFinal = idx === chars.length - 1;
+        const points = getTargetTonePoints(item.actualTone, isFinal);
+        const dur = item.actualTone === 5 ? syllableDuration * 0.55 : syllableDuration;
+
+        // Schedule frequency curve
+        osc.frequency.setValueAtTime(levelToFreq(points[0].level), startTime);
+        points.forEach(pt => {
+          osc.frequency.linearRampToValueAtTime(levelToFreq(pt.level), startTime + pt.t * dur);
+        });
+
+        // Smooth envelope
+        gain.gain.setValueAtTime(0.001, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.22, startTime + 0.04);
+        gain.gain.setValueAtTime(0.22, startTime + dur - 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + dur);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(startTime);
+        osc.stop(startTime + dur + 0.02);
+
+        startTime += dur + gap;
+      });
+    }
+
+    /**
+     * 3. PITCH CONTOUR CANVAS & TARGET CURVE MODELING
+     */
+    function initCanvas() {
+      resizeCanvas();
+      drawPitchCanvas();
+    }
+
+    function resizeCanvas() {
+      const canvas = document.getElementById('pitch-canvas');
+      const container = canvas.parentElement;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = container.clientWidth * dpr;
+      canvas.height = container.clientHeight * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+    }
+
+    /**
+     * Returns normalized control points { t: 0..1, level: 1..5 } for each Chao tone
+     */
+    function getTargetTonePoints(tone, isFinalSyllable) {
+      switch (tone) {
+        case 1: // 5-5 High level
+          return [{ t: 0, level: 4.8 }, { t: 0.5, level: 4.85 }, { t: 1, level: 4.8 }];
+        case 2: // 3-5 Rising
+          return [{ t: 0, level: 2.9 }, { t: 0.35, level: 3.1 }, { t: 0.75, level: 4.2 }, { t: 1, level: 4.85 }];
+        case 3: // 2-1-4 (final) or 2-1 (non-final half-3rd)
+          if (isFinalSyllable) {
+            return [{ t: 0, level: 2.2 }, { t: 0.45, level: 1.15 }, { t: 0.75, level: 1.5 }, { t: 1, level: 3.2 }];
+          } else {
+            return [{ t: 0, level: 2.2 }, { t: 0.5, level: 1.2 }, { t: 1, level: 1.35 }];
+          }
+        case 4: // 5-1 Full falling
+          return [{ t: 0, level: 4.9 }, { t: 0.35, level: 3.6 }, { t: 0.75, level: 1.8 }, { t: 1, level: 1.1 }];
+        case 5: // Neutral tone (short mid-low)
+        default:
+          return [{ t: 0.15, level: 2.4 }, { t: 0.65, level: 2.1 }];
+      }
+    }
+
+    /**
+     * Evaluate expected target pitch level at global progress (0..1)
+     */
+    function getExpectedLevelAtProgress(progress) {
+      const chars = state.currentPhrase.chars;
+      const n = chars.length;
+      const slotWidth = 1 / n;
+      const idx = Math.min(n - 1, Math.floor(progress / slotWidth));
+      const localProgress = (progress - idx * slotWidth) / slotWidth;
+
+      // Margin inside each syllable slot (0.12 to 0.88)
+      if (localProgress < 0.12 || localProgress > 0.88) return null;
+      const normT = (localProgress - 0.12) / 0.76;
+
+      const pts = getTargetTonePoints(chars[idx].actualTone, idx === n - 1);
+      for (let i = 0; i < pts.length - 1; i++) {
+        if (normT >= pts[i].t && normT <= pts[i + 1].t) {
+          const ratio = (normT - pts[i].t) / (pts[i + 1].t - pts[i].t);
+          return pts[i].level + ratio * (pts[i + 1].level - pts[i].level);
+        }
+      }
+      return pts[pts.length - 1].level;
+    }
+
+    function drawPitchCanvas() {
+      const canvas = document.getElementById('pitch-canvas');
+      const ctx = canvas.getContext('2d');
+      const width = canvas.parentElement.clientWidth;
+      const height = canvas.parentElement.clientHeight;
+
+      ctx.clearRect(0, 0, width, height);
+
+      const padLeft = 48;
+      const padRight = 24;
+      const padTop = 36;
+      const padBottom = 46;
+      const plotW = width - padLeft - padRight;
+      const plotH = height - padTop - padBottom;
+
+      const levelToY = (lvl) => padTop + ((5 - lvl) / 4) * plotH;
+
+      // 1. Draw Horizontal 5-Level Chao Grid Lines
+      const levelLabels = [
+        { lvl: 5, text: '5 高' },
+        { lvl: 4, text: '4 半高' },
+        { lvl: 3, text: '3 中' },
+        { lvl: 2, text: '2 半低' },
+        { lvl: 1, text: '1 低' }
+      ];
+
+      ctx.font = '11px Inter, "Noto Sans TC", sans-serif';
+      ctx.textBaseline = 'middle';
+
+      levelLabels.forEach(item => {
+        const y = levelToY(item.lvl);
+        ctx.strokeStyle = item.lvl === 3 ? 'rgba(148, 163, 184, 0.25)' : 'rgba(148, 163, 184, 0.12)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(width - padRight, y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.textAlign = 'right';
+        ctx.fillText(item.text, padLeft - 8, y);
+      });
+
+      // 2. Draw Syllable Columns & Target Reference Curves
+      const chars = state.currentPhrase.chars;
+      const colW = plotW / chars.length;
+
+      chars.forEach((item, idx) => {
+        const colX = padLeft + idx * colW;
+
+        // Vertical divider
+        if (idx > 0) {
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(colX, padTop - 10);
+          ctx.lineTo(colX, height - padBottom + 10);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Bottom Character + Actual Tone Label
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 16px "Noto Sans TC", sans-serif';
+        ctx.fillText(`${item.char}`, colX + colW / 2, height - 22);
+
+        ctx.fillStyle = '#818cf8';
+        ctx.font = '11px Inter, sans-serif';
+        ctx.fillText(`${item.pinyin} (${item.actualTone}聲)`, colX + colW / 2, height - 7);
+
+        // Draw Target Tone Contour Curve (Dashed Indigo Glow)
+        const pts = getTargetTonePoints(item.actualTone, idx === chars.length - 1);
+        const innerPad = colW * 0.14;
+        const usableW = colW - innerPad * 2;
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(129, 140, 248, 0.85)';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.setLineDash([8, 6]);
+
+        ctx.beginPath();
+        pts.forEach((pt, pIdx) => {
+          const px = colX + innerPad + pt.t * usableW;
+          const py = levelToY(pt.level);
+          if (pIdx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // 3. Draw User's Recorded Pitch Trace
+      if (state.recordedPoints.length > 0) {
+        for (let i = 0; i < state.recordedPoints.length; i++) {
+          const pt = state.recordedPoints[i];
+          const px = padLeft + pt.progress * plotW;
+          const py = levelToY(pt.level);
+
+          // Determine color by error distance from target curve
+          let color = '#10b981'; // Emerald (accurate)
+          if (pt.error > 1.2) color = '#f43f5e'; // Rose (mismatch)
+          else if (pt.error > 0.65) color = '#f59e0b'; // Amber (slightly off)
+
+          if (i > 0) {
+            const prev = state.recordedPoints[i - 1];
+            // Only connect line if points are temporally close
+            if (pt.progress - prev.progress < 0.06) {
+              ctx.strokeStyle = color;
+              ctx.lineWidth = 4.5;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(padLeft + prev.progress * plotW, levelToY(prev.level));
+              ctx.lineTo(px, py);
+              ctx.stroke();
+            }
+          }
+
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function clearCanvasTrace() {
+      state.recordedPoints = [];
+      drawPitchCanvas();
+      resetDiagnosticPanel();
+    }
+
+    /**
+     * 4. REAL-TIME MICROPHONE PITCH DETECTION (AUTOCORRELATION F0)
+     */
+    function updateVocalRange() {
+      const val = document.getElementById('vocal-range').value;
+      state.vocalRange = val;
+      if (val === 'high') { state.minHz = 165; state.maxHz = 330; }
+      else if (val === 'mid') { state.minHz = 130; state.maxHz = 260; }
+      else if (val === 'low') { state.minHz = 90; state.maxHz = 190; }
+      else { state.minHz = 110; state.maxHz = 280; }
+    }
+
+    function hzToChaoLevel(hz) {
+      // Logarithmic mapping from [minHz, maxHz] to [1.0, 5.0]
+      const minLog = Math.log2(state.minHz);
+      const maxLog = Math.log2(state.maxHz);
+      const valLog = Math.log2(hz);
+      const norm = (valLog - minLog) / (maxLog - minLog);
+      const level = 1 + norm * 4;
+      return Math.max(1.0, Math.min(5.0, level));
+    }
+
+    async function toggleMicrophoneRecording() {
+      if (state.isRecording) {
+        stopMicrophoneRecording();
+      } else {
+        await startMicrophoneRecording();
+      }
+    }
+
+    async function startMicrophoneRecording() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+          }
+        });
+
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!state.audioContext) state.audioContext = new AudioCtx();
+        if (state.audioContext.state === 'suspended') await state.audioContext.resume();
+
+        state.micStream = stream;
+        const source = state.audioContext.createMediaStreamSource(stream);
+        state.analyser = state.audioContext.createAnalyser();
+        state.analyser.fftSize = 2048;
+        source.connect(state.analyser);
+
+        state.isRecording = true;
+        state.recordedPoints = [];
+        state.recordingStartTime = performance.now();
+
+        // Update UI button state
+        const btn = document.getElementById('btn-record');
+        const icon = document.getElementById('record-icon');
+        const text = document.getElementById('record-btn-text');
+        const dot = document.getElementById('mic-status-dot');
+
+        btn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
+        btn.classList.add('bg-rose-600', 'hover:bg-rose-700');
+        icon.classList.add('recording-pulse');
+        text.textContent = '正在聆聽... (點擊停止)';
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500 animate-ping';
+
+        hideToast();
+        detectPitchLoop();
+      } catch (err) {
+        showToast('無法存取麥克風（請確認瀏覽器權限或 HTTPS 環境）。您也可以點擊「模擬練習演示」體驗完整功能！', 'error');
+      }
+    }
+
+    function stopMicrophoneRecording() {
+      state.isRecording = false;
+      if (state.rafId) cancelAnimationFrame(state.rafId);
+      if (state.micStream) {
+        state.micStream.getTracks().forEach(track => track.stop());
+        state.micStream = null;
+      }
+
+      const btn = document.getElementById('btn-record');
+      const icon = document.getElementById('record-icon');
+      const text = document.getElementById('record-btn-text');
+      const dot = document.getElementById('mic-status-dot');
+
+      btn.classList.remove('bg-rose-600', 'hover:bg-rose-700');
+      btn.classList.add('bg-indigo-600', 'hover:bg-indigo-700');
+      icon.classList.remove('recording-pulse');
+      text.textContent = '開始麥克風跟讀';
+      dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+      document.getElementById('live-hz-display').textContent = '待機中 · -- Hz';
+
+      evaluateRecordingAndDiagnose();
+    }
+
+    function detectPitchLoop() {
+      if (!state.isRecording) return;
+
+      const elapsed = performance.now() - state.recordingStartTime;
+      const progress = elapsed / state.expectedDurationMs;
+
+      if (progress >= 1.0) {
+        stopMicrophoneRecording();
+        return;
+      }
+
+      const buffer = new Float32Array(state.analyser.fftSize);
+      state.analyser.getFloatTimeDomainData(buffer);
+
+      const hz = autoCorrelatePitch(buffer, state.audioContext.sampleRate);
+
+      if (hz > 70 && hz < 450) {
+        // Dynamic Auto-Calibration if selected
+        if (state.vocalRange === 'auto') {
+          if (hz < state.minHz * 0.95) state.minHz = Math.max(75, hz * 0.92);
+          if (hz > state.maxHz * 1.05) state.maxHz = Math.min(420, hz * 1.08);
+        }
+
+        const level = hzToChaoLevel(hz);
+        const expected = getExpectedLevelAtProgress(progress);
+        const error = expected !== null ? Math.abs(level - expected) : 0.3;
+
+        state.recordedPoints.push({ progress, level, hz, error });
+        document.getElementById('live-hz-display').textContent = `偵測中 · ${Math.round(hz)} Hz (${level.toFixed(1)}度)`;
+      } else {
+        document.getElementById('live-hz-display').textContent = '請開口朗讀...';
+      }
+
+      drawPitchCanvas();
+      state.rafId = requestAnimationFrame(detectPitchLoop);
+    }
+
+    /**
+     * Autocorrelation Fundamental Frequency (F0) Detector
+     */
+    function autoCorrelatePitch(buf, sampleRate) {
+      let size = buf.length;
+      let rms = 0;
+      for (let i = 0; i < size; i++) {
+        rms += buf[i] * buf[i];
+      }
+      rms = Math.sqrt(rms / size);
+      // Noise gate threshold
+      if (rms < 0.015) return -1;
+
+      let r1 = 0, r2 = size - 1, thres = 0.2;
+      for (let i = 0; i < size / 2; i++) {
+        if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+      }
+      for (let i = 1; i < size / 2; i++) {
+        if (Math.abs(buf[size - i]) < thres) { r2 = size - i; break; }
+      }
+
+      const trimmed = buf.slice(r1, r2);
+      const len = trimmed.length;
+      if (len < 32) return -1;
+
+      const c = new Array(len).fill(0);
+      for (let i = 0; i < len; i++) {
+        for (let j = 0; j < len - i; j++) {
+          c[i] += trimmed[j] * trimmed[j + i];
+        }
+      }
+
+      let d = 0;
+      while (d < len - 1 && c[d] > c[d + 1]) d++;
+      let maxval = -1, maxpos = -1;
+      for (let i = d; i < len; i++) {
+        if (c[i] > maxval) {
+          maxval = c[i];
+          maxpos = i;
+        }
+      }
+
+      if (maxpos <= 0) return -1;
+      return sampleRate / maxpos;
+    }
+
+    /**
+     * Simulated Practice Demo (For users testing without a mic)
+     */
+    function runSimulatedPractice() {
+      if (state.isRecording || state.isSimulating) return;
+      state.isSimulating = true;
+      state.recordedPoints = [];
+
+      // Also play the synth tone contour so the demo feels alive
+      playSynthToneContour();
+
+      const chars = state.currentPhrase.chars;
+      const totalSteps = 80;
+      let step = 0;
+
+      // Introduce realistic slight learner deviation on one syllable for rich feedback
+      const targetDeviateIdx = chars.length > 1 ? chars.length - 1 : 0;
+
+      const timer = setInterval(() => {
+        step++;
+        const progress = step / totalSteps;
+        const slotW = 1 / chars.length;
+        const idx = Math.min(chars.length - 1, Math.floor(progress / slotW));
+        const expected = getExpectedLevelAtProgress(progress);
+
+        if (expected !== null) {
+          // Add slight natural vibrato + realistic learner error on target syllable
+          const vibrato = Math.sin(step * 0.6) * 0.14;
+          const learnerBias = idx === targetDeviateIdx ? 0.55 : 0.08;
+          const level = Math.max(1, Math.min(5, expected + learnerBias + vibrato));
+          const error = Math.abs(level - expected);
+          const fakeHz = 140 + (level - 1) * 30;
+
+          state.recordedPoints.push({ progress, level, hz: fakeHz, error });
+          document.getElementById('live-hz-display').textContent = `模擬曲線 · ${Math.round(fakeHz)} Hz`;
+          drawPitchCanvas();
+        }
+
+        if (step >= totalSteps) {
+          clearInterval(timer);
+          state.isSimulating = false;
+          document.getElementById('live-hz-display').textContent = '模擬完成';
+          evaluateRecordingAndDiagnose();
+        }
+      }, 22);
+    }
+
+    /**
+     * 5. INSTANT ACOUSTIC DIAGNOSTIC FEEDBACK GENERATOR
+     */
+    function resetDiagnosticPanel() {
+      document.getElementById('overall-score').textContent = '--';
+      document.getElementById('score-grade-label').textContent = '等待錄音分析...';
+      document.getElementById('diagnostic-list').innerHTML = `
+        <div class="p-3.5 rounded-xl border border-dashed border-slate-200 text-xs text-slate-500 leading-relaxed">
+          按下「開始麥克風跟讀」或「模擬練習演示」，系統將逐字比對基頻曲線並提供具體糾音建議。
+        </div>
+      `;
+    }
+
+    function evaluateRecordingAndDiagnose() {
+      if (state.recordedPoints.length < 5) {
+        showToast('偵測到的有效語音過短，請靠近麥克風清晰朗讀一遍。', 'warning');
+        return;
+      }
+
+      const chars = state.currentPhrase.chars;
+      const slotW = 1 / chars.length;
+      let totalScoreSum = 0;
+      let validSyllables = 0;
+
+      const feedbackHtml = chars.map((item, idx) => {
+        const startP = idx * slotW;
+        const endP = (idx + 1) * slotW;
+        const pts = state.recordedPoints.filter(p => p.progress >= startP && p.progress < endP);
+
+        if (pts.length === 0) {
+          return `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+              <div class="flex items-center justify-between font-semibold text-slate-700">
+                <span>「${item.char}」 (${item.pinyin})</span>
+                <span class="text-slate-400">未偵測到聲音</span>
+              </div>
+              <p class="text-slate-500 mt-1">此音節音量過小或語速過快被略過。</p>
+            </div>
+          `;
+        }
+
+        const avgError = pts.reduce((acc, p) => acc + p.error, 0) / pts.length;
+        const avgLevel = pts.reduce((acc, p) => acc + p.level, 0) / pts.length;
+        const sylScore = Math.max(45, Math.min(100, Math.round(100 - avgError * 32)));
+
+        totalScoreSum += sylScore;
+        validSyllables++;
+
+        let statusBadge = '';
+        let comment = '';
+
+        if (sylScore >= 85) {
+          statusBadge = `<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 font-bold">${sylScore}分 · 精準</span>`;
+          comment = item.baseTone !== item.actualTone
+            ? `變調成功！精準掌握「${item.baseTone}聲轉${item.actualTone}聲」的音高走勢。`
+            : `音高軌跡與標準${TONE_NAMES[item.actualTone]}高度吻合！`;
+        } else if (sylScore >= 70) {
+          statusBadge = `<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-700 font-bold">${sylScore}分 · 微偏</span>`;
+          if (item.actualTone === 3 && avgLevel > 2.3) {
+            comment = `三聲降得不夠低（平均 ${avgLevel.toFixed(1)} 度），建議再放鬆喉部往下沉一點。`;
+          } else if (item.actualTone === 2 && avgLevel < 3.2) {
+            comment = `二聲上揚幅度不足，尾音可以再往高音區推高一些。`;
+          } else if (item.actualTone === 4 && avgLevel > 2.8) {
+            comment = `四聲起音不錯，但下降不夠乾脆，尾音需壓低至 1 度線。`;
+          } else {
+            comment = `整體輪廓正確，微調起音高度會更自然。`;
+          }
+        } else {
+          statusBadge = `<span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 font-bold">${sylScore}分 · 偏誤</span>`;
+          comment = `實際發音偏離目標${TONE_NAMES[item.actualTone]}，建議先點擊「聲調旋律引導」聽清高低走向再跟讀。`;
+        }
+
+        return `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-800 text-sm">「${item.char}」 <span class="font-normal text-indigo-600 text-xs">${item.pinyin}</span></span>
+              ${statusBadge}
+            </div>
+            <p class="text-slate-600 mt-1.5 leading-relaxed">${comment}</p>
+          </div>
+        `;
+      }).join('');
+
+      const finalScore = validSyllables > 0 ? Math.round(totalScoreSum / validSyllables) : 0;
+      document.getElementById('overall-score').textContent = finalScore;
+
+      const gradeEl = document.getElementById('score-grade-label');
+      if (finalScore >= 85) {
+        gradeEl.textContent = '母語級流暢度！語流變調非常自然';
+        gradeEl.className = 'text-sm font-semibold text-emerald-600 mt-0.5';
+      } else if (finalScore >= 70) {
+        gradeEl.textContent = '表現不錯！微調個別音節即可更道地';
+        gradeEl.className = 'text-sm font-semibold text-amber-600 mt-0.5';
+      } else {
+        gradeEl.textContent = '聲調輪廓尚有落差，建議放慢語速重試';
+        gradeEl.className = 'text-sm font-semibold text-rose-600 mt-0.5';
+      }
+
+      document.getElementById('diagnostic-list').innerHTML = feedbackHtml;
+    }
+
+    /**
+     * 6. MINIMAL PAIRS LISTENING QUIZ LOGIC
+     */
+    function renderQuizQuestion() {
+      const q = QUIZ_DATA[state.quizIndex];
+      state.quizAnswered = false;
+
+      document.getElementById('quiz-feedback').classList.add('hidden');
+      const optionsEl = document.getElementById('quiz-options');
+
+      optionsEl.innerHTML = q.options.map((opt, idx) => `
+        <button onclick="submitQuizAnswer(${idx})" id="quiz-opt-${idx}"
+          class="p-5 rounded-2xl border-2 border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/40 text-left transition group">
+          <div class="text-2xl font-bold text-slate-900 group-hover:text-indigo-700">${opt.text}</div>
+          <div class="text-sm font-medium text-indigo-600 mt-1">${opt.pinyin}</div>
+          <div class="text-xs text-slate-500 mt-1">${opt.meaning}</div>
+        </button>
+      `).join('');
+    }
+
+    function playQuizAudio() {
+      const q = QUIZ_DATA[state.quizIndex];
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(q.targetText);
+        u.lang = 'zh-TW';
+        u.rate = 0.85;
+        window.speechSynthesis.speak(u);
+      }
+      playQuizPitchHint();
+    }
+
+    function playQuizPitchHint() {
+      const q = QUIZ_DATA[state.quizIndex];
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!state.audioContext) state.audioContext = new AudioCtx();
+      if (state.audioContext.state === 'suspended') state.audioContext.resume();
+
+      const ctx = state.audioContext;
+      const levelToFreq = (lvl) => 220 * Math.pow(2, (lvl - 1) * 0.22);
+      let startTime = ctx.currentTime + 0.05;
+
+      q.targetTones.forEach((tone, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        const pts = getTargetTonePoints(tone, idx === q.targetTones.length - 1);
+        const dur = tone === 5 ? 0.25 : 0.45;
+
+        osc.frequency.setValueAtTime(levelToFreq(pts[0].level), startTime);
+        pts.forEach(pt => osc.frequency.linearRampToValueAtTime(levelToFreq(pt.level), startTime + pt.t * dur));
+
+        gain.gain.setValueAtTime(0.001, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.2, startTime + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + dur);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(startTime);
+        osc.stop(startTime + dur + 0.02);
+        startTime += dur + 0.08;
+      });
+    }
+
+    function submitQuizAnswer(selectedIdx) {
+      if (state.quizAnswered) return;
+      state.quizAnswered = true;
+      state.quizTotal++;
+
+      const q = QUIZ_DATA[state.quizIndex];
+      const selected = q.options[selectedIdx];
+      const isCorrect = selected.text === q.targetText;
+
+      if (isCorrect) state.quizScore++;
+      document.getElementById('quiz-score').textContent = `${state.quizScore} / ${state.quizTotal}`;
+
+      // Style buttons
+      q.options.forEach((opt, idx) => {
+        const btn = document.getElementById(`quiz-opt-${idx}`);
+        if (opt.text === q.targetText) {
+          btn.classList.remove('border-slate-200');
+          btn.classList.add('border-emerald-500', 'bg-emerald-50');
+        } else if (idx === selectedIdx && !isCorrect) {
+          btn.classList.remove('border-slate-200');
+          btn.classList.add('border-rose-500', 'bg-rose-50');
+        }
+      });
+
+      const fbBox = document.getElementById('quiz-feedback');
+      const fbTitle = document.getElementById('quiz-feedback-title');
+      const fbDesc = document.getElementById('quiz-feedback-desc');
+
+      fbBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-900', 'bg-rose-50', 'border-rose-200', 'text-rose-900');
+      if (isCorrect) {
+        fbBox.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-900');
+        fbTitle.textContent = `✅ 答對了！正確答案是「${q.targetText}」(${q.targetPinyin})`;
+      } else {
+        fbBox.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-900');
+        fbTitle.textContent = `❌ 差一點！剛才播放的是「${q.targetText}」(${q.targetPinyin})`;
+      }
+      fbDesc.textContent = q.tip;
+    }
+
+    function nextQuizQuestion() {
+      state.quizIndex = (state.quizIndex + 1) % QUIZ_DATA.length;
+      renderQuizQuestion();
+    }
+  </script>
+</body>
+</html>
